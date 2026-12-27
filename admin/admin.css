@@ -1,0 +1,27 @@
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../fonts/instrument-serif.woff2") format("woff2");
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { max-width: 720px; margin: 0 auto; padding: 20px; background: #f6f3ed; color: #1c1b18; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+header, nav, .toolbar, li, .actions { display: flex; align-items: center; gap: 12px; }
+header { justify-content: space-between; }
+h1 { font: 40px/1 "Instrument Serif", Georgia, serif; }
+a { color: inherit; }
+input, button, .button { font: inherit; color: inherit; border: 1px solid #dcd6cb; border-radius: 6px; background: transparent; padding: 8px 12px; }
+button, .button { cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+.primary { background: #1c1b18; color: #f6f3ed; }
+form input { display: block; width: 100%; margin: 6px 0; }
+.toolbar { position: sticky; top: 0; justify-content: space-between; padding: 12px 0; background: #f6f3ed; }
+.button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.button:focus-within { outline: 2px solid #1c1b18; }
+ol { list-style: none; padding: 0; }
+li { padding: 10px 0; border-top: 1px solid #dcd6cb; }
+li img { width: 88px; height: 88px; object-fit: cover; border-radius: 4px; }
+li input { flex: 1; min-width: 0; }
+.actions { gap: 4px; }
+.actions button { width: 40px; padding: 8px 0; }
+@media (max-width: 520px) { li { flex-wrap: wrap; } li input { flex-basis: calc(100% - 100px); } .actions { margin-left: auto; } }
