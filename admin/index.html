@@ -4,9 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: https://raw.githubusercontent.com; connect-src https://api.github.com">
   <title>Portfolio editor — Grayson Lindsey</title>
+  <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
 </head>
 <body>
-  <script src="https://unpkg.com/@sveltia/cms@5/dist/sveltia-cms.js"></script>
+  <header>
+    <h1>Photos</h1>
+    <nav>
+      <a href="../">View site</a>
+      <button id="sign-out" type="button" hidden>Sign out</button>
+    </nav>
+  </header>
+
+  <p id="status" role="status"></p>
+
+  <form id="sign-in" hidden>
+    <label for="token">GitHub access token</label>
+    <input id="token" type="password" autocomplete="off" required>
+    <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token</a> for the <b>portfolio</b> repository only, with <b>Contents: Read and write</b>. It is remembered on this device.</p>
+    <button class="primary">Sign in</button>
+  </form>
+
+  <main id="editor" hidden>
+    <div class="toolbar">
+      <label class="button">Add photos<input id="add" type="file" accept="image/*" multiple></label>
+      <button id="save" class="primary" type="button" disabled>Save</button>
+    </div>
+    <p>The first photo is shown large at the top of the site.</p>
+    <ol id="list"></ol>
+  </main>
 </body>
 </html>
