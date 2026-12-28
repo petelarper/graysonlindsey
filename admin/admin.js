@@ -1,31 +1,24 @@
-// Photo editor: reads and writes content/photos.json through the GitHub API.
-const REPO = 'petelarper/portfolio';
-const BRANCH = 'main';
-const FILE = 'content/photos.json';
+// Photo editor: reads and writes the photo list and photos through the Worker.
+const FILE = '/content/photos.json';
 const MAX_SIZE = 2200;
+const THUMB_WIDTH = 1000;
 
 const $ = (selector) => document.querySelector(selector);
-let token = localStorage.getItem('github-token');
 let photos = [];
-let loadedSha = '';
+let version = 0;
 let dirty = false;
 let busy = false;
 
 const say = (text) => { $('#status').textContent = text; };
 
-async function api(path, options = {}) {
-  const response = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
-    method: options.body ? options.method || 'POST' : 'GET',
-    body: options.body && JSON.stringify(options.body),
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
-    cache: 'no-store',
-  });
+async function api(path, options) {
+  const response = await fetch(path, { cache: 'no-store', ...options });
   if (!response.ok) {
-    const error = new Error((await response.json().catch(() => ({}))).message || response.statusText);
+    const error = new Error(await response.text() || response.statusText);
     error.status = response.status;
     throw error;
   }
-  return response.json();
+  return response;
 }
 
 function setState() {
@@ -38,11 +31,6 @@ function changed() {
   dirty = true;
   say('Unsaved changes.');
   setState();
-}
-
-function preview(photo) {
-  if (photo.url) return photo.url;
-  return `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${photo.image.replace(/^\/+/, '')}`;
 }
 
 function button(label, text, disabled, action) {
@@ -60,7 +48,7 @@ function move(from, to) {
 
 function render() {
   $('#list').replaceChildren(...photos.map((photo, i) => {
-    const image = Object.assign(document.createElement('img'), { src: preview(photo), alt: '', loading: 'lazy' });
+    const image = Object.assign(document.createElement('img'), { src: photo.url || photo.image, alt: '', loading: 'lazy' });
     const input = Object.assign(document.createElement('input'), { value: photo.alt || '', placeholder: 'Describe the photo' });
     input.setAttribute('aria-label', 'Description');
     input.addEventListener('input', () => { photo.alt = input.value; changed(); });
@@ -81,32 +69,32 @@ function render() {
 
 async function load() {
   say('Loading…');
-  const file = await api(`/contents/${FILE}?ref=${BRANCH}`);
-  const bytes = Uint8Array.from(atob(file.content.replace(/\s/g, '')), (c) => c.charCodeAt(0));
-  photos = JSON.parse(new TextDecoder().decode(bytes)).photos || [];
-  loadedSha = file.sha;
+  const response = await fetch(FILE, { cache: 'no-store' });
+  if (!response.ok && response.status !== 404) throw new Error(response.statusText);
+  const data = response.ok ? await response.json() : {};
+  photos = data.photos || [];
+  version = data.version || 0;
   dirty = false;
   render();
   say('');
 }
 
-// Shrink to a web-sized JPEG. This also drops camera metadata such as location.
-async function resize(file) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, MAX_SIZE / Math.max(bitmap.width, bitmap.height));
+// Shrink to a JPEG. This also drops camera metadata such as location.
+function jpeg(bitmap, scale) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject()), 'image/jpeg', 0.85));
 }
 
-const base64 = (blob) => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(reader.result.split(',')[1]);
-  reader.onerror = () => reject(reader.error);
-  reader.readAsDataURL(blob);
-});
+async function resize(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  return {
+    blob: await jpeg(bitmap, Math.min(1, MAX_SIZE / Math.max(bitmap.width, bitmap.height))),
+    thumb: await jpeg(bitmap, Math.min(1, THUMB_WIDTH / bitmap.width)),
+  };
+}
 
 async function add(files) {
   busy = true;
@@ -116,10 +104,10 @@ async function add(files) {
   for (const file of files) {
     say(`Preparing ${file.name}…`);
     try {
-      const blob = await resize(file);
+      const { blob, thumb } = await resize(file);
       const stem = file.name.replace(/\.[^.]*$/, '').replace(/[^a-z0-9_-]+/gi, '-') || 'photo';
       const name = `${stem}-${Date.now().toString(36)}${added.length}.jpg`;
-      added.push({ image: `/images/web/${name}`, alt: '', blob, url: URL.createObjectURL(blob) });
+      added.push({ image: `/images/web/${name}`, alt: '', blob, thumb, url: URL.createObjectURL(blob) });
     } catch {
       failed.push(file.name);
     }
@@ -131,79 +119,80 @@ async function add(files) {
   if (failed.length) say(`Could not read ${failed.join(', ')}. Try a JPEG, or use Safari for HEIC.`);
 }
 
-// Photos and list go up together as one commit.
+// Photos go up first, so the list never points at a missing one.
 async function save() {
   busy = true;
   setState();
   say('Saving…');
   try {
-    const head = (await api(`/git/ref/heads/${BRANCH}`)).object.sha;
-    const current = await api(`/contents/${FILE}?ref=${head}`);
-    if (current.sha !== loadedSha) {
-      throw new Error('The photo list changed somewhere else. Reload the page, then make your changes again.');
-    }
-    const tree = [];
     for (const photo of photos.filter((p) => p.blob)) {
-      const { sha } = await api('/git/blobs', { body: { content: await base64(photo.blob), encoding: 'base64' } });
-      tree.push({ path: photo.image.slice(1), mode: '100644', type: 'blob', sha });
+      await api(photo.image, { method: 'PUT', body: photo.blob });
+      await api(photo.image.replace('/web/', '/thumb/').replace(/\.jpg$/, '.webp'), { method: 'PUT', body: photo.thumb });
+      delete photo.blob;
+      delete photo.thumb;
     }
     const list = photos.map(({ image, alt }) => ({ image, alt }));
-    const json = `${JSON.stringify({ photos: list }, null, 2)}\n`;
-    const { sha: listSha } = await api('/git/blobs', { body: { content: json, encoding: 'utf-8' } });
-    tree.push({ path: FILE, mode: '100644', type: 'blob', sha: listSha });
-    const base = (await api(`/git/commits/${head}`)).tree.sha;
-    const newTree = await api('/git/trees', { body: { base_tree: base, tree } });
-    const commit = await api('/git/commits', { body: { message: 'Update photos', tree: newTree.sha, parents: [head] } });
-    await api(`/git/refs/heads/${BRANCH}`, { method: 'PATCH', body: { sha: commit.sha } });
-    loadedSha = listSha;
-    photos.forEach((photo) => delete photo.blob);
+    const response = await api(FILE, { method: 'PUT', body: JSON.stringify({ version, photos: list }) });
+    version = (await response.json()).version;
     dirty = false;
-    say('Saved. The site updates within a few minutes.');
+    say('Saved. The site updates within a minute.');
   } catch (error) {
+    // Unsaved changes stay on screen, so signing in again loses nothing.
+    if (error.status === 401) showSignIn(true);
     say(`Not saved: ${error.message}`);
   }
   busy = false;
   setState();
 }
 
+function showSignIn(show) {
+  $('#sign-in').hidden = !show;
+  $('#sign-out').hidden = show;
+  if (show) $('#editor').hidden = true;
+}
+
 async function start() {
-  $('#sign-in').hidden = Boolean(token);
-  $('#editor').hidden = true;
-  $('#sign-out').hidden = !token;
-  if (!token) return;
   try {
-    await load();
+    await api('/api/session');
+    showSignIn(false);
+    // After an expired session, keep the changes that were not saved.
+    if (!dirty) await load();
+    else say('Unsaved changes.');
     $('#editor').hidden = false;
   } catch (error) {
-    if (error.status === 401) {
-      signOut();
-      say('That token did not work. It may have expired.');
-    } else {
-      say(`Could not load: ${error.message}`);
-    }
+    if (error.status === 401) showSignIn(true);
+    else say(`Could not load: ${error.message}`);
   }
 }
 
-function signOut() {
-  localStorage.removeItem('github-token');
-  token = null;
-  dirty = false;
-  say('');
-  start();
-}
-
-$('#sign-in').addEventListener('submit', (event) => {
+$('#sign-in').addEventListener('submit', async (event) => {
   event.preventDefault();
-  token = $('#token').value.trim();
-  $('#token').value = '';
-  localStorage.setItem('github-token', token);
-  start();
+  try {
+    await api('/api/login', { method: 'POST', body: $('#password').value });
+    $('#password').value = '';
+    say('');
+    await start();
+  } catch (error) {
+    say(error.message);
+  }
 });
-$('#sign-out').addEventListener('click', signOut);
+$('#sign-out').addEventListener('click', async () => {
+  if (dirty && !confirm('Discard unsaved changes and sign out?')) return;
+  try {
+    await api('/api/logout', { method: 'POST' });
+    dirty = false;
+    say('');
+    showSignIn(true);
+  } catch (error) {
+    say(`Could not sign out: ${error.message}`);
+  }
+});
 $('#add').addEventListener('change', (event) => {
   add([...event.target.files]).then(() => { event.target.value = ''; });
 });
 $('#save').addEventListener('click', save);
 addEventListener('beforeunload', (event) => { if (dirty) event.preventDefault(); });
+// Drop the token the old GitHub editor left on this device.
+localStorage.removeItem('github-token');
 
 start();
