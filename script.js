@@ -19,7 +19,7 @@ function resolvePhotoPath(path) {
   return new URL(String(path).replace(/^\/+/, ''), siteRoot).href;
 }
 
-// The gallery grid uses small copies made by .github/workflows/thumbnails.yml.
+// The gallery grid uses small copies made by the photo editor at upload.
 function thumbnailPath(path) {
   const match = String(path).match(/^\/*images\/web\/([^/]+)\.[a-z]+$/i);
   return match ? resolvePhotoPath(`images/thumb/${match[1]}.webp`) : null;
@@ -69,7 +69,7 @@ function createPhoto(photo, index) {
     if (figure.parentElement === gallery) sizeItem(figure);
   }, { once: true });
   image.addEventListener('error', () => {
-    // A photo added moments ago may not have a thumbnail yet: use the full size.
+    // If a thumbnail is missing, use the full size.
     if (image.src !== full) {
       image.src = full;
       return;
