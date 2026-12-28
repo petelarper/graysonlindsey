@@ -5,7 +5,7 @@ A minimalist, photo-focused portfolio for Grayson Lindsey in Charlottesville, Vi
 ## Add or remove photos
 
 1. Visit <https://graysonlindsey.com/admin/> and enter the editor password. The browser stays signed in for 30 days.
-2. **Add photos**, type a short description for each, reorder with the arrows, or remove with **×**. The first photo is shown large at the head of the page.
+2. **Add photos**, type a short description for each, reorder with the arrows, or remove with **×**.
 3. Click **Save**. The site updates within a minute.
 
 Photos are resized to at most 2200 px and saved as JPEG, with a smaller copy for the gallery. Use Safari to add HEIC files. Removing a photo takes it off the site, but the file stays in storage.
@@ -21,6 +21,10 @@ Set or change the password with `npx wrangler secret put ADMIN_PASSWORD`. Use a 
 ## Personalize
 
 Update the short bio and contact details in `index.html`.
+
+## The scroll film
+
+`film.js` draws the opening live from the photo list: a dark room where the photos hang as prints. The first photo opens the site behind the name, the camera stops at the first six and ends inside the sixth, and the next ten hang in the background. Reorder photos in the editor to change it.
 
 ## Develop
 

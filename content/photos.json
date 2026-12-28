@@ -1,48 +1,48 @@
 {
   "photos": [
     {
-      "image": "/images/web/IMG_4082.jpg",
-      "alt": "Firework"
-    },
-    {
       "image": "/images/web/IMG_5755.jpg",
-      "alt": "Mountain"
-    },
-    {
-      "image": "/images/web/IMG_3327.jpg",
-      "alt": "Ridge"
-    },
-    {
-      "image": "/images/web/IMG_4245.jpg",
-      "alt": "Parachuter"
+      "alt": "Late light on the ridge, in the fall"
     },
     {
       "image": "/images/web/IMG_3156.jpg",
-      "alt": "Hummingbirds"
+      "alt": "Three hummingbirds at the feeder"
     },
     {
-      "image": "/images/web/IMG_4514.jpg",
-      "alt": "Capitol"
+      "image": "/images/web/IMG_3327.jpg",
+      "alt": "Two peaks past the canyon"
     },
     {
-      "image": "/images/web/IMG_4214.jpg",
-      "alt": "Bees"
+      "image": "/images/web/IMG_4082.jpg",
+      "alt": "Fireworks, all at once"
     },
     {
-      "image": "/images/web/IMG_2755.jpg",
-      "alt": "Boot"
-    },
-    {
-      "image": "/images/web/IMG_2968.jpg",
-      "alt": "Valley"
+      "image": "/images/web/IMG_4245.jpg",
+      "alt": "Parachutist with the flag"
     },
     {
       "image": "/images/web/IMG_2455.jpg",
-      "alt": "Mountains"
+      "alt": "A window in the rock"
+    },
+    {
+      "image": "/images/web/IMG_2968.jpg",
+      "alt": "Blue hills, yellow flowers"
+    },
+    {
+      "image": "/images/web/IMG_4214.jpg",
+      "alt": "Bees at rush hour"
+    },
+    {
+      "image": "/images/web/IMG_4514.jpg",
+      "alt": "The Capitol over the rooftops"
+    },
+    {
+      "image": "/images/web/IMG_2755.jpg",
+      "alt": "A lizard hitching a ride"
     },
     {
       "image": "/images/web/IMG_2462.jpg",
-      "alt": "Garden of the Gods"
+      "alt": "Garden of the Gods from under a bridge"
     }
   ]
 }

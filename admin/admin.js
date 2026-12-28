@@ -112,7 +112,7 @@ async function add(files) {
       failed.push(file.name);
     }
   }
-  photos.unshift(...added);
+  photos.splice(1, 0, ...added); // after the first photo, which opens the site
   busy = false;
   render();
   if (added.length) changed();

@@ -1,6 +1,4 @@
-const featured = document.querySelector('#featured');
 const gallery = document.querySelector('#gallery');
-const header = document.querySelector('.site-header');
 const viewer = document.querySelector('.viewer');
 const viewerImage = viewer.querySelector('.viewer-image');
 const viewerCount = viewer.querySelector('.viewer-count');
@@ -8,7 +6,6 @@ const viewerAlt = viewer.querySelector('.viewer-alt');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const scriptUrl = document.querySelector('script[src$="script.js"]').src;
 const siteRoot = new URL('./', scriptUrl);
-const ROW = 1; // must match grid-auto-rows in style.css
 let photos = [];
 let current = 0;
 
@@ -32,49 +29,30 @@ function showMessage(text) {
   gallery.replaceChildren(message);
 }
 
-// Masonry in reading order: each photo spans grid rows in proportion to its height.
-function sizeItem(figure) {
-  const image = figure.querySelector('img');
-  const ratio = image?.naturalWidth ? image.naturalHeight / image.naturalWidth : 1.25;
-  const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0;
-  const height = figure.offsetWidth * ratio;
-  figure.style.setProperty('--span', Math.ceil((height + gap) / ROW));
-}
-
-const revealer = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    if (!entry.isIntersecting) return;
-    entry.target.classList.add('is-visible');
-    revealer.unobserve(entry.target);
-  });
-}, { rootMargin: '0px 0px -8% 0px' });
-
 function createPhoto(photo, index) {
   const figure = document.createElement('figure');
-  figure.className = 'photo reveal';
+  figure.className = 'photo';
   const button = document.createElement('button');
   button.className = 'photo-button';
   button.type = 'button';
   button.setAttribute('aria-label', `View ${photo.alt || 'photo'}`);
   const image = document.createElement('img');
   const full = resolvePhotoPath(photo.image);
-  const thumbnail = index > 0 ? thumbnailPath(photo.image) : null;
-  image.src = thumbnail || full;
+  image.src = thumbnailPath(photo.image) || full;
   image.alt = photo.alt || 'Portfolio photograph';
-  image.loading = index === 0 ? 'eager' : 'lazy';
+  image.loading = 'lazy';
   image.decoding = 'async';
+  // Each row is justified: a photo's width follows its shape.
   image.addEventListener('load', () => {
     photo.loadedSrc = image.currentSrc;
-    figure.classList.add('is-loaded');
-    if (figure.parentElement === gallery) sizeItem(figure);
-  }, { once: true });
+    figure.style.setProperty('--ratio', image.naturalWidth / image.naturalHeight);
+  });
   image.addEventListener('error', () => {
     // If a thumbnail is missing, use the full size.
     if (image.src !== full) {
       image.src = full;
       return;
     }
-    figure.classList.add('is-loaded');
     button.replaceChildren(Object.assign(document.createElement('span'), {
       className: 'image-missing',
       textContent: 'Photo unavailable',
@@ -83,6 +61,7 @@ function createPhoto(photo, index) {
   button.append(image);
   button.addEventListener('click', () => openViewer(index, image));
   figure.append(button);
+  if (photo.alt) figure.append(Object.assign(document.createElement('figcaption'), { textContent: photo.alt }));
   return figure;
 }
 
@@ -91,17 +70,7 @@ function render() {
     showMessage('No photos yet.');
     return;
   }
-  document.querySelector('#photo-count').textContent = `${photos.length} ${photos.length === 1 ? 'photograph' : 'photographs'}`;
-  const [first, ...rest] = photos.map(createPhoto);
-  featured.replaceChildren(first);
-  gallery.replaceChildren(...rest);
-  const columns = getComputedStyle(gallery).getPropertyValue('--cols').trim() || 3;
-  rest.forEach((figure, i) => {
-    figure.style.setProperty('--delay', `${(i % Number(columns)) * 90}ms`);
-    sizeItem(figure);
-  });
-  [first, ...rest].forEach((figure) => revealer.observe(figure));
-  new ResizeObserver(() => rest.forEach(sizeItem)).observe(gallery);
+  gallery.replaceChildren(...photos.map(createPhoto));
 }
 
 fetch('content/photos.json')
@@ -112,6 +81,7 @@ fetch('content/photos.json')
   .then((data) => {
     photos = data.photos || [];
     render();
+    startFilm(photos.map(({ image, alt }) => ({ full: resolvePhotoPath(image), small: thumbnailPath(image) || resolvePhotoPath(image), title: alt })));
   })
   .catch(() => showMessage('Photos are unavailable.'));
 
@@ -194,10 +164,5 @@ viewer.addEventListener('pointerup', (event) => {
   swiped = Math.abs(distance) > 50;
   if (swiped) step(distance < 0 ? 1 : -1);
 });
-
-// Header: add a backdrop once the page has scrolled.
-const updateHeader = () => header.classList.toggle('is-scrolled', scrollY > 24);
-addEventListener('scroll', updateHeader, { passive: true });
-updateHeader();
 
 document.querySelector('#year').textContent = new Date().getFullYear();
